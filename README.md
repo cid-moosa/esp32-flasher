@@ -8,6 +8,13 @@
 
 ---
 
+## Download Standalone Executable
+
+You can download and run the pre-compiled standalone executable directly from the repository root:
+🚀 **[Download ESP32_Flasher.exe](https://github.com/cid-moosa/esp32-flasher/raw/main/ESP32_Flasher.exe)** (No python setup required, plug-and-play).
+
+---
+
 ## Features
 
 - ⚡ **Auto-Refresh COM Ports**: Dynamically detects when new serial devices are connected or disconnected.
