@@ -914,6 +914,14 @@ class ESP32FlasherApp(ctk.CTk):
         # Use default speed from speed combobox for monitoring
         baud = int(self.baud_combobox.get())
         
+        # Auto-close the log window when the serial monitor opens
+        if self.log_window:
+            try:
+                self.log_window.destroy()
+            except Exception:
+                pass
+            self.log_window = None
+        
         if not self.serial_monitor_window:
             self.serial_monitor_window = SerialMonitorWindow(
                 self, 
