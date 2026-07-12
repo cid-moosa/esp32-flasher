@@ -11,7 +11,7 @@
 ## Download Standalone Executable
 
 You can download and run the pre-compiled standalone executable directly from the official release assets:
-🚀 **[Download ESP32_Flasher.exe v1.0.1](https://github.com/cid-moosa/esp32-flasher/releases/download/v1.0.1/ESP32_Flasher.exe)** (No python setup required, plug-and-play).
+🚀 **[Download ESP32_Flasher.exe v1.0.2](https://github.com/cid-moosa/esp32-flasher/releases/download/v1.0.2/ESP32_Flasher.exe)** (No python setup required, plug-and-play).
 
 ---
 
