@@ -247,6 +247,89 @@ class LogWindow(ctk.CTkToplevel):
         self.on_close_callback()
         self.destroy()
 
+    def append_text(self, text: str, is_progress: bool):
+        self.log_text.configure(state="normal")
+        cleaned_text = text.replace("\r", "\n").strip("\n")
+        
+        if getattr(self, "spinner_active", False):
+            try:
+                last_line_idx = self.log_text.index("end-1c linestart")
+                line_content = self.log_text.get(last_line_idx, "end-1c")
+                if any(f"[ {f} ]" in line_content for f in self.spinner_frames):
+                    self.log_text.delete(last_line_idx, "end")
+            except Exception:
+                pass
+                
+        content = self.log_text.get("end-2c", "end-1c")
+        if content == "█":
+            self.log_text.delete("end-2c", "end-1c")
+            
+        if is_progress and self.last_line_was_progress:
+            self.log_text.delete("end-2l linestart", "end-1c")
+            self.log_text.insert(tk.END, cleaned_text + "\n")
+        else:
+            self.log_text.insert(tk.END, cleaned_text + "\n")
+            
+        self.last_line_was_progress = is_progress
+        self.log_text.see(tk.END)
+        self.log_text.configure(state="disabled")
+
+    def start_spinner(self, status_text: str):
+        self.spinner_active = True
+        self.spinner_text = status_text
+        self.spinner_frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+        self.spinner_index = 0
+        self._animate_spinner()
+        
+    def stop_spinner(self):
+        self.spinner_active = False
+        try:
+            self.log_text.configure(state="normal")
+            last_line_idx = self.log_text.index("end-1c linestart")
+            line_content = self.log_text.get(last_line_idx, "end-1c")
+            if any(f"[ {f} ]" in line_content for f in self.spinner_frames):
+                self.log_text.delete(last_line_idx, "end")
+            self.log_text.configure(state="disabled")
+        except Exception:
+            pass
+
+    def _animate_spinner(self):
+        if not getattr(self, "spinner_active", False):
+            return
+            
+        frame = self.spinner_frames[self.spinner_index]
+        self.spinner_index = (self.spinner_index + 1) % len(self.spinner_frames)
+        
+        try:
+            self.log_text.configure(state="normal")
+            
+            last_line_idx = self.log_text.index("end-1c linestart")
+            line_content = self.log_text.get(last_line_idx, "end-1c")
+            
+            spinner_line = f"[ {frame} ] {self.spinner_text}..."
+            
+            is_spinner_line = False
+            for f in self.spinner_frames:
+                if f"[ {f} ]" in line_content:
+                    is_spinner_line = True
+                    break
+                    
+            if is_spinner_line:
+                self.log_text.delete(last_line_idx, "end-1c")
+                self.log_text.insert(last_line_idx, spinner_line)
+            else:
+                content = self.log_text.get("1.0", tk.END)
+                if not content.endswith("\n\n") and not content.endswith("\n"):
+                    self.log_text.insert(tk.END, "\n")
+                self.log_text.insert(tk.END, spinner_line)
+                
+            self.log_text.see(tk.END)
+            self.log_text.configure(state="disabled")
+        except Exception:
+            pass
+            
+        self.after(100, self._animate_spinner)
+
 
 class SerialMonitorWindow(ctk.CTkToplevel):
     """A separate window providing full serial terminal monitor functionality."""
@@ -392,24 +475,6 @@ class SerialMonitorWindow(ctk.CTkToplevel):
                 pass
         self.on_close_callback()
         self.destroy()
-        
-    def append_text(self, text: str, is_progress: bool):
-        self.log_text.configure(state="normal")
-        cleaned_text = text.replace("\r", "\n").strip("\n")
-        
-        content = self.log_text.get("end-2c", "end-1c")
-        if content == "█":
-            self.log_text.delete("end-2c", "end-1c")
-            
-        if is_progress and self.last_line_was_progress:
-            self.log_text.delete("end-2l linestart", "end-1c")
-            self.log_text.insert(tk.END, cleaned_text + "\n")
-        else:
-            self.log_text.insert(tk.END, cleaned_text + "\n")
-            
-        self.last_line_was_progress = is_progress
-        self.log_text.see(tk.END)
-        self.log_text.configure(state="disabled")
 
 
 class ESP32FlasherApp(ctk.CTk):
@@ -1212,6 +1277,7 @@ class ESP32FlasherApp(ctk.CTk):
         
     def _run_flashing_task(self, port: str, baud: int, files_with_offsets: List[Tuple[str, str]], erase_first: bool):
         try:
+            self.after(10, lambda: self.log_window.start_spinner("Flashing firmware") if self.log_window else None)
             cmd = flasher_backend.build_flash_command(port, baud, files_with_offsets, erase_first, self.advanced_settings)
             self._write_to_log(f"Running command: {' '.join(cmd)}\n", is_progress=False)
             
@@ -1281,6 +1347,7 @@ class ESP32FlasherApp(ctk.CTk):
             self._write_to_log(f"\n[EXCEPTION] Error encountered during flash task: {str(e)}", is_progress=False)
             self.lbl_status.configure(text="Status: Exception Error")
         finally:
+            self.after(10, lambda: self.log_window.stop_spinner() if self.log_window else None)
             self._set_ui_state(False)
 
     def _start_erase_only(self):
@@ -1307,6 +1374,7 @@ class ESP32FlasherApp(ctk.CTk):
         
     def _run_erase_task(self, port: str, baud: int):
         try:
+            self.after(10, lambda: self.log_window.start_spinner("Erasing flash chip") if self.log_window else None)
             cmd = flasher_backend.build_erase_command(port, baud)
             self._write_to_log(f"Running command: {' '.join(cmd)}\n", is_progress=False)
             
@@ -1366,6 +1434,7 @@ class ESP32FlasherApp(ctk.CTk):
             self._write_to_log(f"\n[EXCEPTION] Error encountered during erase task: {str(e)}", is_progress=False)
             self.lbl_status.configure(text="Status: Exception Error")
         finally:
+            self.after(10, lambda: self.log_window.stop_spinner() if self.log_window else None)
             self._set_ui_state(False)
 
 

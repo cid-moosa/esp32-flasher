@@ -34,10 +34,17 @@ def build_flash_command(
         List[str]: The command-line arguments list.
     """
     # Use the current Python executable to run esptool
-    cmd = [
-        sys.executable,
-        "--cli-esptool",
-    ]
+    if getattr(sys, 'frozen', False):
+        cmd = [
+            sys.executable,
+            "--cli-esptool",
+        ]
+    else:
+        cmd = [
+            sys.executable,
+            sys.argv[0],
+            "--cli-esptool",
+        ]
     
     if advanced_settings:
         # Translate old underscore resets to new dash format to prevent warnings
@@ -91,9 +98,19 @@ def build_erase_command(port: str, baud: int) -> List[str]:
     Returns:
         List[str]: The command-line arguments list.
     """
-    return [
-        sys.executable,
-        "--cli-esptool",
+    if getattr(sys, 'frozen', False):
+        cmd = [
+            sys.executable,
+            "--cli-esptool",
+        ]
+    else:
+        cmd = [
+            sys.executable,
+            sys.argv[0],
+            "--cli-esptool",
+        ]
+        
+    cmd.extend([
         "--chip",
         "auto",
         "--port",
@@ -101,7 +118,8 @@ def build_erase_command(port: str, baud: int) -> List[str]:
         "--baud",
         str(baud),
         "erase-flash"
-    ]
+    ])
+    return cmd
 
 def execute_command_stream(cmd: List[str]) -> Generator[str, None, int]:
     """
